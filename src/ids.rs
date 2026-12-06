@@ -64,51 +64,83 @@ define_id!(
     AccountId,
     "acc"
 );
-define_id!(/// Identifier of a region / server node.
+define_id!(
+    /// Identifier of a region / server node.
     RegionId,
-    "reg");
-define_id!(/// Identifier of a room instance.
+    "reg"
+);
+define_id!(
+    /// Identifier of a room instance.
     RoomId,
-    "room");
-define_id!(/// Identifier of an item type.
+    "room"
+);
+define_id!(
+    /// Identifier of an item type.
     ItemId,
-    "item");
-define_id!(/// Identifier of a currency (gold, gems, ...).
+    "item"
+);
+define_id!(
+    /// Identifier of a currency (gold, gems, ...).
     CurrencyId,
-    "cur");
-define_id!(/// Identifier of a replenishable resource (energy, stamina, ...).
+    "cur"
+);
+define_id!(
+    /// Identifier of a replenishable resource (energy, stamina, ...).
     ResourceId,
-    "res");
-define_id!(/// Identifier of a shop.
+    "res"
+);
+define_id!(
+    /// Identifier of a shop.
     ShopId,
-    "shop");
-define_id!(/// Identifier of an offer inside a shop.
+    "shop"
+);
+define_id!(
+    /// Identifier of an offer inside a shop.
     OfferId,
-    "offer");
-define_id!(/// Identifier of a player-to-player trade.
+    "offer"
+);
+define_id!(
+    /// Identifier of a player-to-player trade.
     TradeId,
-    "trade");
-define_id!(/// Identifier of a cosmetic skin.
+    "trade"
+);
+define_id!(
+    /// Identifier of a cosmetic skin.
     SkinId,
-    "skin");
-define_id!(/// Identifier of a collection / album.
+    "skin"
+);
+define_id!(
+    /// Identifier of a collection / album.
     CollectionId,
-    "coll");
-define_id!(/// Identifier of a leaderboard.
+    "coll"
+);
+define_id!(
+    /// Identifier of a leaderboard.
     LeaderboardId,
-    "lb");
-define_id!(/// Identifier of an achievement.
+    "lb"
+);
+define_id!(
+    /// Identifier of an achievement.
     AchievementId,
-    "ach");
-define_id!(/// Identifier of an announcement.
+    "ach"
+);
+define_id!(
+    /// Identifier of an announcement.
     AnnouncementId,
-    "ann");
-define_id!(/// Identifier of an NPC.
+    "ann"
+);
+define_id!(
+    /// Identifier of an NPC.
     NpcId,
-    "npc");
-define_id!(/// Identifier of a chat message.
+    "npc"
+);
+define_id!(
+    /// Identifier of a chat message.
     MessageId,
-    "msg");
-define_id!(/// Identifier of a task / quest.
+    "msg"
+);
+define_id!(
+    /// Identifier of a task / quest.
     TaskId,
-    "task");
+    "task"
+);
