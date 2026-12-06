@@ -210,6 +210,20 @@ cargo doc --no-deps --open
 
 详见 [npc.md](npc.md)。
 
+## LLM NPC(`llm` feature)
+
+| 方法 | 锁 | 说明 |
+| --- | --- | --- |
+| `LlmRuntime::new(config)` | — | 构造内置 OpenAI 兼容客户端;API key 不落盘 |
+| `LlmRuntime::with_transport(config, transport)` | — | 自定义 provider / 测试用传输 |
+| `register_tool(tool)` / `remove_tool(name)` | — | 注册模型可调用的宿主函数 |
+| `register_profile(profile)` / `profile(npc)` | — | 每个 NPC 的模型覆盖、响应格式、工具白名单 |
+| `create_npc(game, npc, profile)` / `remove_npc(game, npc)` | W | 同时注册世界 NPC 与 LLM 配置 |
+| `respond(game, request).await` | async | 传入消息 + state,多轮工具调用后返回文本/JSON/轨迹 |
+| `history(key)` / `clear_history(key)` | — | 查询/清理按 `(npc, account)` 隔离的内存历史 |
+
+`respond` 不会自动写聊天或执行 `NpcAction`;需要原子提交时使用实现 `NpcAgent` 的 `LlmAgent`。详见 [llm.md](llm.md)。
+
 ## 错误与原子性
 
 错误变体与各操作的失败副作用见 [errors.md](errors.md)。核心原则：

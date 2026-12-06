@@ -165,3 +165,28 @@
 - 只读查询和“资源不足”类错误可安全重试，但要重新读取最新状态。
 - 并发首登使用 `ensure_account`，不要自己先读后写。
 - 版本不匹配的 `Persistence` 错误不可重试，应走迁移。
+
+## LLM 错误(`llm` feature)
+
+`llm` 模块使用独立的 `LlmError`,不扩展 `GameError`/`NpcError` 的公开变体:
+
+| 变体 | 含义 |
+| --- | --- |
+| `Config(reason)` | 配置或 profile 不合法 |
+| `NoProfile(npc)` | NPC 没有注册 LLM profile |
+| `UnknownTool(name)` | profile 引用了未注册工具 |
+| `ConversationBusy(key)` | 同一 `(npc, account)` 已有回合在进行 |
+| `ToolRoundsExceeded(max)` | 模型请求工具轮数超过上限 |
+| `ToolCallsExceeded(max)` | 单回合工具调用数超过上限 |
+| `Transport(reason)` | HTTP/传输层失败 |
+| `Timeout(duration)` | 单次请求超时 |
+| `Provider { status, body }` | provider 返回非 2xx(错误体已剥离 API key) |
+| `Output(reason)` | 模型输出无法按要求解析 |
+| `TooLarge { field, max }` | 消息/状态/响应体超过上限 |
+| `Npc(NpcError)` / `Game(GameError)` | 来自 NPC 访问校验或游戏状态校验 |
+
+要点:
+
+- `LlmError` 到 `NpcError` 的转换折叠为 `NpcError::Agent`,供 `LlmAgent` 使用。
+- 工具已经产生副作用后再失败,运行时**不会**回滚;不要盲目重试整回合。
+- 不自动重试 429/5xx/超时;这是宿主策略。

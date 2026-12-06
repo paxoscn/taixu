@@ -6,7 +6,7 @@ Tai Xu 不包含网络层和鉴权：由你的网关完成登录/鉴权，然后
 
 ```toml
 [dependencies]
-taixu = "0.1"
+taixu = "0.2"
 ```
 
 MSRV: Rust 1.89.0。
@@ -33,6 +33,7 @@ MSRV: Rust 1.89.0。
 | 任务 `task` | 接取/放弃/领奖、指标/道具/皮肤/成就目标、前置、等级/区域/时间窗、限时、每日/每周/冷却重复、新周期视图与锁定原因 |
 | 公告 `announcement` | 时间窗、区域定向、优先级、已读/未读 |
 | NPC Agent `npc` | 异步 Agent 接口、上下文/提示词、结构化动作、规则型实现 |
+| LLM NPC `llm` | 可选 feature：OpenAI 兼容客户端、按 NPC 的人设/响应格式/工具白名单、多轮工具调用、托管历史、返回结构化决策 |
 
 ## 文档
 
@@ -42,6 +43,7 @@ MSRV: Rust 1.89.0。
 - [持久化与迁移](docs/persistence.md)
 - [宿主集成指南](docs/hosting.md)
 - [NPC Agent 契约](docs/npc.md)
+- [LLM NPC 运行时](docs/llm.md)（feature `llm`）
 - [GameConfig 参考](docs/config.md)
 - [错误与原子性矩阵](docs/errors.md)
 - [Cookbook](docs/cookbook.md)
@@ -337,6 +339,59 @@ Agent 可以返回结构化动作，由运行时校验并原子执行：
 运行时只允许 Agent 操作上下文中的说话者或附近玩家；Agent 错误时不会写入任何聊天消息。
 
 `NpcContext::system_prompt()` 同时给出了 JSON 输出结构，便于直接接入工具调用/结构化输出模型；`NpcDecision`、`NpcAction` 都实现了 `Serialize/Deserialize`。
+
+## LLM NPC（feature `llm`）
+
+启用 `llm` feature 后，taixu 直接提供 OpenAI 兼容的 NPC 运行时，不需要自己写 HTTP 客户端和工具循环：
+
+```toml
+[dependencies]
+taixu = { version = "0.2", features = ["llm"] }
+```
+
+```rust,ignore
+use std::sync::Arc;
+use serde_json::json;
+use taixu::llm::{fn_tool, LlmConfig, LlmRequest, LlmRuntime, NpcLlmProfile, ResponseFormat};
+use taixu::prelude::*;
+
+let game = Game::new();
+game.create_region("asia", "Asia", None, None)?;
+let player = game.create_account("alice", "Alice", "asia")?;
+game.register_npc(NpcDef::new("vega", "Vega", "A calm, aggressive poker player.").in_region("asia"))?;
+
+let llm = LlmRuntime::new(
+    LlmConfig::new("https://api.deepseek.com/v1", "deepseek-chat")
+        .with_api_key(std::env::var("DEEPSEEK_API_KEY")?),
+)?;
+llm.register_tool(fn_tool(
+    "equity",
+    "Estimate hero equity against a range",
+    json!({"type": "object"}),
+    |_args| Ok(json!({"equity": 0.62})),
+))?;
+llm.register_profile(
+    NpcLlmProfile::new("vega")
+        .with_response_format(ResponseFormat::JsonObject)
+        .with_tool("equity"),
+)?;
+
+let response = llm.respond(
+    &game,
+    LlmRequest::new("vega", player.id.clone(), "Your turn")
+        .with_state(json!({"pot": 120, "to_call": 40, "board": ["Qh", "Jh", "2c"]})),
+).await?;
+println!("{:?}", response.json);
+```
+
+要点：
+
+- `LlmConfig`（base URL / API key / 模型 / 超时 / 大小上限）与 `NpcLlmProfile`（模型覆盖、额外指令、响应格式、工具白名单）都在运行时注册，**不进入快照**，API key 永不落盘。
+- 工具由宿主注册并执行；未知工具、参数错误、工具失败会回填给模型，支持多轮调用。
+- `respond` 返回文本 + 解析后的 JSON + 工具调用轨迹，不自动写聊天；需要复用 `NpcRuntime` 的原子提交时使用 `LlmAgent`。
+- 内置 HTTP 传输需要 Tokio；核心库在不启用 feature 时仍无网络依赖。
+
+详见 [docs/llm.md](docs/llm.md)。
 
 ## 目录
 
