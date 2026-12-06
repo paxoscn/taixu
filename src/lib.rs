@@ -30,6 +30,7 @@
 //! | Tasks / quests | [`task`] |
 //! | Announcements | [`announcement`] |
 //! | NPC agents (sync or LLM-backed) | [`npc`] |
+//! | LLM-backed NPC runtime (feature `llm`) | `llm` |
 //! | Snapshot persistence | [`store`] |
 //!
 //! ## Quick start
@@ -73,7 +74,9 @@
 //!   [`Game::read_state`] guard while calling write-locking methods.
 //! * **Pluggable clock.** Use [`clock::ManualClock`] for deterministic tests.
 //! * **NPC agents are async and external.** Register them on [`npc::NpcRuntime`];
-//!   they are not part of the serialized state.
+//!   they are not part of the serialized state. The optional `llm` feature adds
+//!   a ready-made OpenAI-compatible runtime in the `llm` module; its
+//!   configuration (including API keys) is also never serialized.
 
 /// Compiles every Rust code block in the README as a doctest.
 #[cfg(doctest)]
@@ -93,6 +96,8 @@ pub mod game;
 pub mod ids;
 pub mod item;
 pub mod leaderboard;
+#[cfg(feature = "llm")]
+pub mod llm;
 pub mod npc;
 pub mod region;
 pub mod reward;
@@ -128,6 +133,12 @@ pub mod prelude {
     pub use crate::ids::*;
     pub use crate::item::{Inventory, ItemDef, Rarity};
     pub use crate::leaderboard::{Leaderboard, ScoreEntry, ScoreOrder};
+    #[cfg(feature = "llm")]
+    pub use crate::llm::{
+        ConversationKey, LlmAgent, LlmConfig, LlmError, LlmHistory, LlmRequest, LlmResponse,
+        LlmRole, LlmRuntime, LlmTool, LlmTransport, LlmTurn, NpcLlmProfile, ResponseFormat,
+        ToolCallRecord, ToolContext,
+    };
     pub use crate::npc::{
         NpcAction, NpcAgent, NpcContext, NpcDecision, NpcDef, NpcRuntime, RuleBasedNpc,
     };

@@ -14,6 +14,7 @@ let json = serde_json::to_string(&state)?;
 - `version`：schema 版本，当前为 `GAME_STATE_VERSION`（`1`）。
 - 账号、区域、房间、好友、聊天、目录、钱包、背包、商店、交易、皮肤、图鉴、排行榜、成就、任务、公告、NPC 定义。
 - **不包含** `GameConfig`、注入的 `Clock`、`NpcRuntime` 中的 Agent 实例、宿主的外部鉴权数据。
+- **不包含** 启用 `llm` feature 后的 `LlmRuntime`、`LlmConfig`(含 API key)、`NpcLlmProfile`、工具实例与内存会话历史；这些都要在启动时重新构造。
 
 因此恢复时必须提供相同的配置和时钟：
 

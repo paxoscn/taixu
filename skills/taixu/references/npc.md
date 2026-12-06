@@ -136,3 +136,13 @@ let turn = futures::executor::block_on(runtime.converse(
 ```
 
 生产环境应在共享异步运行时中调用，并给 Agent 设置超时。
+
+## 内置 LLM 运行时(`llm` feature)
+
+如果不想自己实现 `NpcAgent`,可以启用 `llm` feature:
+
+- `LlmRuntime` 直接配置 base URL / API key / 模型,支持多轮工具调用、响应格式、按 NPC 的工具白名单与托管历史;
+- `LlmRuntime::respond` 返回文本 + JSON + 工具轨迹,不自动写聊天;
+- `LlmAgent` 实现 `NpcAgent`,可继续复用 `NpcRuntime::converse` 的原子提交。
+
+详见 [llm.md](llm.md)。

@@ -1,6 +1,6 @@
 [package]
 name = "taixu"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.89"
 description = "General-purpose, embeddable game backend building blocks"
@@ -12,10 +12,19 @@ documentation = "https://docs.rs/taixu"
 keywords = ["game", "backend", "server", "inventory", "leaderboard"]
 categories = ["game-engines"]
 
+[features]
+default = []
+llm = ["dep:reqwest", "dep:serde_json"]
+
 [dependencies]
 async-trait = "0.1"
 parking_lot = "0.12"
+reqwest = { version = "0.12", optional = true, default-features = false, features = [
+    "json",
+    "rustls-tls",
+] }
 serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", optional = true }
 thiserror = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 
@@ -23,3 +32,10 @@ uuid = { version = "1", features = ["v4", "serde"] }
 async-trait = "0.1"
 futures = "0.3"
 serde_json = "1"
+
+[[example]]
+name = "llm_agent"
+required-features = ["llm"]
+
+[package.metadata.docs.rs]
+all-features = true

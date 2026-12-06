@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0] - 2026-12-06
+
+### Added
+
+- Optional `llm` feature: OpenAI-compatible NPC runtime with configurable base
+  URL, API key and model, per-NPC profiles (persona instructions, response
+  format, tool allowlist), multi-round host tool calling, caller-supplied game
+  state, managed per-player history, and structured `LlmResponse` output.
+- `LlmRuntime::create_npc` / `remove_npc`, `LlmTool` + `fn_tool`, and a
+  `LlmTransport` seam for custom providers and offline tests.
+- `LlmAgent` adapter so LLM-backed NPCs can use `NpcRuntime`'s atomic chat and
+  action commit path.
+- `docs/llm.md` and an offline `llm_agent` example.
+
+### Changed
+
+- Crate now has an optional dependency set (`reqwest` + `serde_json`) behind
+  the `llm` feature; the default build remains dependency-free and synchronous.
+
 ## [0.1.0] - 2026-10-23
 
 ### Added

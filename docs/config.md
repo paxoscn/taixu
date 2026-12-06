@@ -36,3 +36,4 @@ let game = Game::with_config(GameConfig {
 - **名称/内容按 Unicode 字符数**：不是字节数。
 - **时钟不在此配置**：通过 `Game::with_clock` / `with_config_and_clock` 注入。
 - **货币/道具目录不在配置中**：通过注册 API 提供。
+- **LLM 配置不在此处**：启用 `llm` feature 后使用独立的 `LlmConfig`(base URL、API key、模型、超时、工具轮数、历史与大小上限)。它同样不随快照持久化，API key 不会进入 `GameState`。详见 [llm.md](llm.md)。

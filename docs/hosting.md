@@ -14,6 +14,7 @@
 | 快照 | 周期性 `save_to` 或自行调用 `snapshot()`；保存失败要告警并保留旧快照 |
 | 账号注销 | 当前未内置；需要业务定义删除/匿名化与保留策略 |
 | NPC Agent | 在宿主运行时执行异步 LLM 调用；不要把网络请求放在锁内 |
+| LLM NPC(`llm` feature) | 启动时构造 `LlmRuntime`、注册工具与 profile；内置 HTTP 传输需要 Tokio；API key 不进快照 |
 | 临时组合流程 | 若需要跨多个库调用的原子事务，在宿主层做命令队列/补偿；库只保证自身的单步与内置复合操作 |
 | 货币/道具配置 | 宿主提供展示名、图标、开放配置；库只保存 ID 与数值 |
 
@@ -100,6 +101,16 @@ let outcome = game.record_event(&account.id, "kills", 1)?;
 5. 运行时在 Agent 返回后调用 `Game::apply_npc_turn`，原子提交动作和聊天。
 
 详见 [npc.md](npc.md)。
+
+### 使用内置 LLM 运行时
+
+1. 启用 `taixu` 的 `llm` feature,并在进程内运行 Tokio(内置 reqwest 传输的要求)。
+2. 启动时构造 `LlmRuntime::new(LlmConfig::new(base_url, model).with_api_key(...))`。
+3. 注册宿主工具(`fn_tool` 或实现 `LlmTool`)和每个 NPC 的 `NpcLlmProfile`。
+4. 需要“返回给调用方”时用 `runtime.respond(&game, LlmRequest...)`;需要复用聊天原子提交时注册 `LlmAgent` 到 `NpcRuntime`。
+5. 在外层设置总超时,并限制工具额度、奖励额度与 token 预算。不要让玩家输入进入 `base_url` 或工具实现。
+
+API key 只存在于 `LlmConfig`,不会进入 `GameState` 或快照。详见 [llm.md](llm.md)。
 
 ## 推荐上线检查
 

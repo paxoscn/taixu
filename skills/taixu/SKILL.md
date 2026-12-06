@@ -1,7 +1,7 @@
 ---
 name: taixu
-version: 1.0.0
-description: Use when building a Rust game backend application that depends on the taixu crate ("太虚", taixu, game backend, quests/tasks, inventory, wallet, shop, trading, rooms, chat, friends, leaderboards, achievements, announcements, NPC agents, snapshots). Covers the complete public facade API, JSON wire contracts, atomicity, locks, persistence, configuration, errors, recipes and verification without requiring the taixu source tree.
+version: 1.1.0
+description: Use when building a Rust game backend application that depends on the taixu crate ("太虚", taixu, game backend, quests/tasks, inventory, wallet, shop, trading, rooms, chat, friends, leaderboards, achievements, announcements, NPC agents, LLM-backed NPCs, snapshots). Covers the complete public facade API, JSON wire contracts, atomicity, locks, persistence, configuration, errors, recipes and verification without requiring the taixu source tree.
 ---
 
 # Using taixu from a crate
@@ -18,7 +18,7 @@ Everything game-side goes through one `Game` facade, which holds a single
 
 ## First moves
 
-1. Add `taixu = "0.1"` to the application's dependencies (MSRV 1.89).
+1. Add `taixu = "0.2"` to the application's dependencies (MSRV 1.89).
 2. Use `taixu::prelude::*` for the facade and domain types.
 3. For non-trivial behavior, read the relevant bundled reference listed in
    [Reference map](#reference-map).
@@ -29,12 +29,13 @@ Everything game-side goes through one `Game` facade, which holds a single
 
 ```toml
 [dependencies]
-taixu = "0.1"
+taixu = "0.2"
 
 # Optional, depending on your host:
-# async-trait = "0.1"   # custom NPC agents
-# serde_json = "1"      # snapshots
-# tokio / async-std     # your chosen async runtime
+# taixu = { version = "0.2", features = ["llm"] }  # built-in OpenAI-compatible NPC runtime
+# async-trait = "0.1"   # custom NPC agents / LLM tools
+# serde_json = "1"      # snapshots and LLM game state
+# tokio / async-std     # your chosen async runtime (Tokio required by the built-in LLM transport)
 ```
 
 ```rust
@@ -59,6 +60,10 @@ not validate tokens/sessions.
 - **Time is injected.** Use `ManualClock` in tests; all timestamps are Unix ms.
 - **Snapshots carry `version`.** `GameConfig`, the `Clock` and `NpcRuntime`
   agents are not part of `GameState`.
+- **LLM runtime is external and optional.** `LlmRuntime`, `LlmConfig`
+  (including API keys), `NpcLlmProfile`s and conversation history are not part
+  of `GameState`; re-register them at boot. The `llm` feature adds network
+  dependencies only when enabled.
 - **Do not bypass the facade** to mutate `GameState` unless you own the
   persistence/migration pipeline.
 - **Your game logic needs tests**, especially atomicity, concurrency, time
@@ -115,6 +120,7 @@ Display names/icons are host configuration.
 | Tasks | `TaskDef`, `TaskObjective`, `TaskRepeat`, `accept_task`, `claim_task` |
 | Announcements | `AnnouncementDraft`, `publish_announcement`, `active_announcements` |
 | NPCs | `NpcDef`, `NpcAgent`, `NpcRuntime`, `apply_npc_turn` |
+| LLM NPCs (feature `llm`) | `LlmRuntime`, `LlmConfig`, `NpcLlmProfile`, `LlmTool`/`fn_tool`, `LlmRequest`/`LlmResponse`, `LlmAgent` |
 | Persistence | `GameState`, `GAME_STATE_VERSION`, `GameStore`, `MemoryStore` |
 
 Generated API reference: `cargo doc --no-deps --open`.
@@ -378,6 +384,54 @@ let turn = runtime
 - No action-count or reward-total cap exists; enforce limits in the host/agent
   wrapper.
 
+### LLM-backed NPC (feature `llm`)
+
+```rust
+use std::sync::Arc;
+use serde_json::json;
+use taixu::llm::{fn_tool, LlmAgent, LlmConfig, LlmRequest, LlmRuntime, NpcLlmProfile, ResponseFormat};
+
+// Boot: world NPC is persisted; the LLM runtime is not.
+game.register_npc(NpcDef::new("vega", "Vega", "A poker player.").in_region("asia"))?;
+let llm = LlmRuntime::new(
+    LlmConfig::new("https://api.deepseek.com/v1", "deepseek-chat")
+        .with_api_key(std::env::var("DEEPSEEK_API_KEY")?),
+)?;
+llm.register_tool(fn_tool(
+    "equity",
+    "Estimate win probability",
+    json!({"type": "object"}),
+    |_args| Ok(json!({"equity": 0.62})),
+))?;
+llm.register_profile(
+    NpcLlmProfile::new("vega")
+        .with_response_format(ResponseFormat::JsonObject)
+        .with_tool("equity"),
+)?;
+
+// Any time: pass a message plus the state this NPC may see.
+let response = llm.respond(
+    &game,
+    LlmRequest::new("vega", player.id.clone(), "Your turn")
+        .with_state(json!({"pot": 120, "to_call": 40})),
+).await?;
+// response.text / response.json / response.tool_calls
+
+// Optional: reuse NpcRuntime's atomic chat + action commit.
+let mut npcs = NpcRuntime::new();
+npcs.register("vega", Arc::new(LlmAgent::new(Arc::new(game), Arc::new(llm), "vega")));
+```
+
+- `respond` returns text + parsed JSON + a tool trace; it does **not** post
+  chat or apply `NpcAction`s. Use `LlmAgent` for the atomic chat path.
+- Tools run sequentially; unknown/failed tool calls are fed back to the model.
+  Tool side effects are not rolled back.
+- Managed history is isolated per `(npc, account)` and is in-memory only.
+- Only put information the NPC may see into `state`; never hidden data.
+- The built-in HTTP transport requires Tokio. Use `LlmTransport` for other
+  runtimes or custom providers.
+- Cap message/state/response sizes, tool rounds, tool calls and total timeout.
+
 ### Persistence
 
 ```rust
@@ -431,7 +485,7 @@ original game instead of `SystemClock`.
 - Errors are not serde types; map `GameError` to protocol error codes.
 
 Full details and examples: `references/json-contracts.md`.
-These shapes are stable for the 0.1.x line; full examples are in `references/json-contracts.md`.
+These shapes are stable for the 0.2.x line; full examples are in `references/json-contracts.md`.
 
 ## Locks, atomicity and errors
 
@@ -478,6 +532,7 @@ reading the taixu source tree.
 | Snapshot version/migration/GameStore | `references/persistence.md` |
 | Host responsibilities and operations | `references/hosting.md` |
 | NPC prompt/decision/action contract | `references/npc.md` |
+| LLM runtime, tools, history, safety | `references/llm.md` |
 | All `GameConfig` fields | `references/config.md` |
 | Error variants and atomicity | `references/errors.md` |
 | Common flows | `references/cookbook.md` |
@@ -527,6 +582,10 @@ reading the taixu source tree.
 - [ ] Repeat cooldowns start at claim time.
 - [ ] Reward scaling does not duplicate skins.
 - [ ] NPC actions and chat commit atomically; targets are restricted.
+- [ ] `llm` is an optional feature; the default build has no network deps.
+- [ ] LLM config/API keys/profiles/history are not in snapshots.
+- [ ] `LlmRuntime::respond` does not post chat; use `LlmAgent` for atomic turns.
+- [ ] Never put hidden game state into `LlmRequest.state`.
 - [ ] DM channel strings use byte-length encoding and sorted participants.
 - [ ] `GameConfig` and `Clock` are not in snapshots.
 - [ ] No account deletion/retention is built in.
